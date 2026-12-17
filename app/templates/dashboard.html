@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+
+{% block title %}Disponibilidad General | Rappi Analytics{% endblock %}
+
+{% block content %}
+<header class="rappi-header sticky-top">
+  <div class="container-fluid px-3 px-lg-4 py-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <div class="rappi-logo-badge" aria-hidden="true">R</div>
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h1 class="h5 mb-0 fw-bold text-dark">Monitor de Disponibilidad General</h1>
+            <span class="badge rappi-pill-badge">MVP Dashboard</span>
+          </div>
+          <p class="mb-0 small text-muted">
+            Métrica agregada <code class="rappi-code">synthetic_monitoring_visible_stores</code> · Zona horaria <span class="fw-semibold">America/Bogota</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <div class="text-end small">
+          <div class="text-muted">Última actualización</div>
+          <div id="lastUpdateText" class="fw-semibold text-dark">Cargando...</div>
+        </div>
+        <div id="connectionBadge" class="status-pill status-connecting">
+          <span class="status-dot"></span>
+          <span id="connectionText">Conectando...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container-fluid px-3 px-lg-4 py-4">
+  <!-- Context notice -->
+  <div class="alert rappi-context-alert d-flex align-items-start gap-2 mb-4" role="note">
+    <span class="fw-bold">Nota metodológica:</span>
+    <span>
+      Los datos reflejan una serie temporal agregada de monitoreo sintético y no representan estados individuales online/offline por tienda.
+    </span>
+  </div>
+
+  <!-- Filter Bar -->
+  <section class="card rappi-card mb-4" aria-label="Filtros del dashboard">
+    <div class="card-body">
+      <form id="filterForm" class="row g-3 align-items-end">
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label for="startDate" class="form-label small fw-semibold text-muted">Fecha inicial</label>
+          <input type="date" id="startDate" class="form-control rappi-input" />
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label for="endDate" class="form-label small fw-semibold text-muted">Fecha final</label>
+          <input type="date" id="endDate" class="form-control rappi-input" />
+        </div>
+        <div class="col-12 col-sm-6 col-lg-2">
+          <label for="metricSelect" class="form-label small fw-semibold text-muted">Métrica</label>
+          <select id="metricSelect" class="form-select rappi-input">
+            <option value="synthetic_monitoring_visible_stores">synthetic_monitoring_visible_stores</option>
+          </select>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-2">
+          <label for="granularitySelect" class="form-label small fw-semibold text-muted">Agrupación temporal</label>
+          <select id="granularitySelect" class="form-select rappi-input">
+            <option value="raw">Sin agrupar (10s)</option>
+            <option value="1m">1 minuto</option>
+            <option value="5m">5 minutos</option>
+            <option value="15m" selected>15 minutos</option>
+            <option value="1h">1 hora</option>
+            <option value="1d">1 día</option>
+          </select>
+        </div>
+        <div class="col-12 col-lg-2 d-flex gap-2">
+          <button type="submit" id="applyFiltersBtn" class="btn rappi-btn-primary flex-grow-1 fw-semibold">
+            Aplicar
+          </button>
+          <button type="button" id="resetFiltersBtn" class="btn btn-outline-secondary fw-semibold">
+            Limpiar
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- KPI Cards -->
+  <section class="row g-3 mb-4" aria-label="Indicadores principales">
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card rappi-kpi-card h-100">
+        <div class="card-body">
+          <div class="kpi-label">Último valor</div>
+          <div id="kpiLatest" class="kpi-value">--</div>
+          <div id="kpiLatestTime" class="kpi-sub">--</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card rappi-kpi-card h-100">
+        <div class="card-body">
+          <div class="kpi-label">Promedio periodo</div>
+          <div id="kpiAvg" class="kpi-value">--</div>
+          <div id="kpiMedian" class="kpi-sub">Mediana: --</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card rappi-kpi-card h-100">
+        <div class="card-body">
+          <div class="kpi-label">Valor máximo</div>
+          <div id="kpiMax" class="kpi-value">--</div>
+          <div class="kpi-sub">Pico del rango</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card rappi-kpi-card h-100">
+        <div class="card-body">
+          <div class="kpi-label">Valor mínimo</div>
+          <div id="kpiMin" class="kpi-value">--</div>
+          <div class="kpi-sub">Piso del rango</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card rappi-kpi-card h-100">
+        <div class="card-body">
+          <div class="kpi-label">Variación absoluta</div>
+          <div id="kpiAbsChange" class="kpi-value">--</div>
+          <div class="kpi-sub">Inicio vs. cierre</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card rappi-kpi-card h-100">
+        <div class="card-body">
+          <div class="kpi-label">Variación %</div>
+          <div id="kpiPctChange" class="kpi-value">--</div>
+          <div class="kpi-sub">Protegida ante cero</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4 col-xl">
+      <div class="card rappi-kpi-card h-100">
+        <div class="card-body">
+          <div class="kpi-label">Observaciones</div>
+          <div id="kpiCount" class="kpi-value">--</div>
+          <div id="kpiAnomaliesBadge" class="kpi-sub">Anomalías: --</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Primary Time Series + Anomalies -->
+  <section class="row g-4 mb-4">
+    <div class="col-12">
+      <div class="card rappi-card">
+        <div class="card-header bg-transparent border-0 pt-3 px-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h6 fw-bold mb-0">A. Evolución temporal y anomalías estadísticas</h2>
+            <small class="text-muted">Promedio del intervalo, banda mín–máx y puntos atípicos (Z-score / IQR)</small>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span id="anomalySummaryPill" class="badge bg-light text-dark border">0 anomalías</span>
+          </div>
+        </div>
+        <div class="card-body pt-2">
+          <div id="timeseriesChart" class="chart-container-lg"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hourly & Heatmap -->
+  <section class="row g-4 mb-4">
+    <div class="col-12 col-xl-5">
+      <div class="card rappi-card h-100">
+        <div class="card-header bg-transparent border-0 pt-3 px-3 px-md-4">
+          <h2 class="h6 fw-bold mb-0">B. Comportamiento por hora del día</h2>
+          <small class="text-muted">Promedio histórico horario (America/Bogota)</small>
+        </div>
+        <div class="card-body pt-2">
+          <div id="hourlyChart" class="chart-container-md"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-xl-7">
+      <div class="card rappi-card h-100">
+        <div class="card-header bg-transparent border-0 pt-3 px-3 px-md-4">
+          <h2 class="h6 fw-bold mb-0">C. Heatmap de comportamiento temporal</h2>
+          <small class="text-muted">Intensidad promedio por fecha y hora del día</small>
+        </div>
+        <div class="card-body pt-2">
+          <div id="heatmapChart" class="chart-container-md"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Daily Comparison & Distribution -->
+  <section class="row g-4 mb-4">
+    <div class="col-12 col-xl-7">
+      <div class="card rappi-card h-100">
+        <div class="card-header bg-transparent border-0 pt-3 px-3 px-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h2 class="h6 fw-bold mb-0">D. Comparación diaria</h2>
+            <small class="text-muted">Promedio, mínimo y máximo por jornada</small>
+          </div>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Modo de comparación diaria">
+            <button type="button" class="btn btn-outline-secondary active" id="dailyModeDateBtn">Por fecha</button>
+            <button type="button" class="btn btn-outline-secondary" id="dailyModeWeekdayBtn">Por día semana</button>
+          </div>
+        </div>
+        <div class="card-body pt-2">
+          <div id="dailyChart" class="chart-container-md"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-xl-5">
+      <div class="card rappi-card h-100">
+        <div class="card-header bg-transparent border-0 pt-3 px-3 px-md-4">
+          <h2 class="h6 fw-bold mb-0">E. Distribución de valores</h2>
+          <small class="text-muted">Histograma de frecuencias de la métrica</small>
+        </div>
+        <div class="card-body pt-2">
+          <div id="distributionChart" class="chart-container-md"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Historical Table -->
+  <section class="row g-4">
+    <div class="col-12">
+      <div class="card rappi-card h-100">
+        <div class="card-header bg-transparent border-0 pt-3 px-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h6 fw-bold mb-0">F. Tabla histórica de observaciones</h2>
+            <small class="text-muted">Registros individuales almacenados en PostgreSQL</small>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <input
+              type="search"
+              id="tableSearchInput"
+              class="form-control form-control-sm rappi-input"
+              placeholder="Buscar archivo o métrica..."
+              style="width: 210px;"
+            />
+            <button type="button" id="exportCsvBtn" class="btn btn-sm rappi-btn-outline fw-semibold">
+              Exportar CSV
+            </button>
+          </div>
+        </div>
+        <div class="card-body pt-2">
+          <div id="recordsTable"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Floating Bottom-Right Chatbot Widget -->
+<div class="chatbot-widget" aria-live="polite">
+  <button
+    type="button"
+    id="chatbotToggleBtn"
+    class="chatbot-launcher"
+    aria-expanded="false"
+    aria-controls="chatbotPanel"
+  >
+    <span class="chatbot-launcher-icon" aria-hidden="true">💬</span>
+    <span class="fw-bold">Asistente de Datos</span>
+  </button>
+
+  <section id="chatbotPanel" class="chatbot-panel d-none" aria-label="Asistente analítico">
+    <header class="chatbot-panel-header">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="fw-bold">Asistente Rappi Data</span>
+          <span id="chatbotStatusPill" class="badge rounded-pill bg-light text-dark">Verificando...</span>
+        </div>
+        <div id="chatbotContextLabel" class="chatbot-context-sub">
+          Solo responde preguntas sobre los datos
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <button type="button" id="chatbotClearBtn" class="btn btn-sm btn-link text-white text-decoration-none" title="Limpiar conversación">
+          ↺
+        </button>
+        <button type="button" id="chatbotCloseBtn" class="btn btn-sm btn-link text-white text-decoration-none" title="Cerrar">
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <div id="chatbotUnavailableAlert" class="alert alert-warning m-2 mb-0 py-2 px-3 small d-none">
+      El asistente no está disponible porque falta configurar <code>LLM_API_KEY</code>.
+    </div>
+
+    <div id="chatbotMessages" class="chatbot-messages">
+      <div class="chat-msg chat-msg-bot">
+        Hola. Soy el asistente del monitor de disponibilidad. Puedo responder preguntas usando exclusivamente los datos reales en PostgreSQL (promedios, máximos, mínimos, patrones horarios, comparación de periodos y anomalías).
+      </div>
+      <div id="chatbotSuggestions" class="chatbot-suggestions">
+        <button type="button" class="chat-chip">¿Cuál fue el promedio del periodo?</button>
+        <button type="button" class="chat-chip">¿En qué horario hay valores más bajos?</button>
+        <button type="button" class="chat-chip">¿Se detectaron anomalías?</button>
+        <button type="button" class="chat-chip">Compara lunes y viernes</button>
+      </div>
+    </div>
+
+    <form id="chatbotForm" class="chatbot-form">
+      <input
+        type="text"
+        id="chatbotInput"
+        class="form-control form-control-sm rappi-input"
+        placeholder="Pregunta sobre los datos..."
+        maxlength="1000"
+        autocomplete="off"
+      />
+      <button type="submit" id="chatbotSendBtn" class="btn btn-sm rappi-btn-primary fw-semibold px-3">
+        Enviar
+      </button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/chatbot.js') }}"></script>
+{% endblock %}

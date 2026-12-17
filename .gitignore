@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Data, reports & logs
+data/csv/*.csv
+!data/csv/.gitkeep
+import_report.csv
+*_report.csv
+*_conflicts.csv
+*.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__MACOSX/
